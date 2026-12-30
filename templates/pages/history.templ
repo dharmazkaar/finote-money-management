@@ -1,0 +1,71 @@
+package pages
+
+import (
+	"strconv"
+
+	"personal-finance/internal/model"
+	"personal-finance/internal/transaction"
+	"personal-finance/templates/components"
+	"personal-finance/templates/layouts"
+)
+
+templ HistoryPage(groups []components.DayGroup, accounts []model.Account, filter transaction.Filter, csrfToken string) {
+	@layouts.Base("Riwayat", "history", csrfToken) {
+		<div class="page page-history">
+			<header class="page-hd">
+				<h1 class="page-title">Riwayat transaksi</h1>
+			</header>
+
+			<form
+				id="history-filters"
+				class="filter-bar card"
+				hx-get="/partials/history-list"
+				hx-target="#history-list"
+				hx-swap="innerHTML"
+				hx-trigger="input changed delay:250ms from:#history-q, change from:select"
+			>
+				<div class="search-field">
+					<span class="search-ico">@components.LucideIcon("search")</span>
+					<input
+						id="history-q"
+						type="search"
+						name="q"
+						value={ filter.Query }
+						placeholder="Cari catatan, kategori, rekening..."
+						autocomplete="off"
+					/>
+				</div>
+
+				<div class="filter-selects">
+					<select name="period" aria-label="Filter periode">
+						<option value="all" selected?={ filter.Period == "" || filter.Period == "all" }>Semua waktu</option>
+						<option value="7" selected?={ filter.Period == "7" }>7 hari terakhir</option>
+						<option value="0" selected?={ filter.Period == "0" }>Bulan ini</option>
+						<option value="1" selected?={ filter.Period == "1" }>Bulan lalu</option>
+					</select>
+
+					<select name="type" aria-label="Filter jenis">
+						<option value="" selected?={ filter.Type == "" }>Semua jenis</option>
+						<option value={ model.TxTypeExpense } selected?={ filter.Type == model.TxTypeExpense }>Pengeluaran</option>
+						<option value={ model.TxTypeIncome } selected?={ filter.Type == model.TxTypeIncome }>Pemasukan</option>
+						<option value={ model.TxTypeTransfer } selected?={ filter.Type == model.TxTypeTransfer }>Transfer</option>
+					</select>
+
+					<select name="account_id" aria-label="Filter rekening">
+						<option value="" selected?={ filter.AccountID == 0 }>Semua rekening</option>
+						for _, acc := range accounts {
+							<option
+								value={ strconv.FormatInt(acc.ID, 10) }
+								selected?={ filter.AccountID == acc.ID }
+							>{ acc.Name }</option>
+						}
+					</select>
+				</div>
+			</form>
+
+			<div id="history-list">
+				@components.TxHistoryList(groups)
+			</div>
+		</div>
+	}
+}

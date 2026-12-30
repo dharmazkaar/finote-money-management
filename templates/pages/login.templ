@@ -1,0 +1,85 @@
+package pages
+
+templ LoginPage(errMsg string, csrfToken string) {
+	<!DOCTYPE html>
+	<html lang="id">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+			<meta name="theme-color" content="#A8246A"/>
+			<meta name="apple-mobile-web-app-capable" content="yes"/>
+			<meta name="csrf-token" content={ csrfToken }/>
+			<title>Masuk — Finote</title>
+			<link rel="manifest" href="/static/manifest.webmanifest"/>
+			<link rel="icon" type="image/svg+xml" href="/static/icons/icon-192.svg"/>
+			<link rel="stylesheet" href="/static/css/app.css"/>
+		</head>
+		<body class="login-body">
+			<div class="login-shell">
+				<!-- Bagian Atas: Ilustrasi 2D/3D + Copy di atas full-screen Soft Pink Aurora -->
+				<section class="login-top">
+					<div class="login-badge">
+						<span class="login-badge-dot" aria-hidden="true"></span>
+						<span>Personal Finance PWA</span>
+					</div>
+
+					<div class="login-stage" aria-hidden="true">
+						<span class="login-ring login-ring-1"></span>
+						<span class="login-ring login-ring-2"></span>
+						<img src="/static/images/icons3d/purse.webp" alt="" class="login-ico-main"/>
+						<img src="/static/images/icons3d/coin.webp" alt="" class="login-ico-float login-ico-tl"/>
+						<img src="/static/images/icons3d/card.webp" alt="" class="login-ico-float login-ico-tr"/>
+						<img src="/static/images/icons3d/piggy.webp" alt="" class="login-ico-float login-ico-br"/>
+					</div>
+
+					<div class="login-copy">
+						<h1 class="login-title">Finote</h1>
+						<p class="login-sub">Catat pemasukan, pengeluaran, dan pantau saldo semua rekeningmu dengan mudah.</p>
+					</div>
+				</section>
+
+				<!-- Bagian Bawah: Terpisah rapi sebagai sheet login putih -->
+				<section class="login-sheet">
+					<div class="login-sheet-bar" aria-hidden="true"></div>
+					<h2 class="login-card-title">Masuk ke akunmu</h2>
+					<p class="login-card-hint">Masukkan username dan password untuk melanjutkan.</p>
+					if errMsg != "" {
+						<div class="login-error" role="alert">
+							{ errMsg }
+						</div>
+					}
+					<form method="POST" action="/login" class="login-form">
+						<input type="hidden" name="csrf_token" value={ csrfToken }/>
+						<div class="field">
+							<label for="username" class="field-label">Username</label>
+							<input
+								id="username"
+								name="username"
+								type="text"
+								class="input"
+								placeholder="Masukkan username"
+								autocomplete="username"
+								autocapitalize="none"
+								required
+								autofocus
+							/>
+						</div>
+						<div class="field">
+							<label for="password" class="field-label">Password</label>
+							<input
+								id="password"
+								name="password"
+								type="password"
+								class="input"
+								placeholder="Masukkan password"
+								autocomplete="current-password"
+								required
+							/>
+						</div>
+						<button type="submit" class="btn btn-primary btn-block login-submit">Masuk</button>
+					</form>
+				</section>
+			</div>
+		</body>
+	</html>
+}

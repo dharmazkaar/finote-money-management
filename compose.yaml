@@ -1,0 +1,15 @@
+services:
+  finote:
+    build: .
+    container_name: finote
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TZ: Asia/Jakarta
+      PORT: "8080"
+      DATABASE_PATH: /app/data/finote.db
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - ./data:/app/data

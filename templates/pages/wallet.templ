@@ -1,0 +1,176 @@
+package pages
+
+import (
+	"fmt"
+
+	"personal-finance/internal/model"
+	"personal-finance/templates/components"
+	"personal-finance/templates/layouts"
+)
+
+type accountGroup struct {
+	Type     string
+	Title    string
+	Subtotal int64
+	Items    []model.Account
+}
+
+func groupAccounts(accounts []model.Account) (groups []accountGroup, archived []model.Account) {
+	buckets := map[string]*accountGroup{
+		model.AccountTypeBank:    {Type: model.AccountTypeBank, Title: "Bank"},
+		model.AccountTypeEwallet: {Type: model.AccountTypeEwallet, Title: "E-wallet"},
+		model.AccountTypeCash:    {Type: model.AccountTypeCash, Title: "Tunai"},
+	}
+	order := []string{model.AccountTypeBank, model.AccountTypeEwallet, model.AccountTypeCash}
+
+	for _, acc := range accounts {
+		if acc.IsArchived {
+			archived = append(archived, acc)
+			continue
+		}
+		g, ok := buckets[acc.Type]
+		if !ok {
+			g = buckets[model.AccountTypeCash]
+		}
+		g.Items = append(g.Items, acc)
+		g.Subtotal += acc.Balance
+	}
+
+	for _, k := range order {
+		if len(buckets[k].Items) > 0 {
+			groups = append(groups, *buckets[k])
+		}
+	}
+	return groups, archived
+}
+
+templ WalletPage(totalBalance int64, accounts []model.Account, csrfToken string) {
+	@layouts.Base("Dompet", "wallet", csrfToken) {
+		<div class="page page-wallet">
+			<!-- Aurora Hero -->
+			<section class="hero-card aurora aurora-hero">
+				<header class="hero-top">
+					<h1 class="hero-title">Dompet</h1>
+					<a href="/more" class="hero-more-link">Lainnya</a>
+				</header>
+				<div class="hero-bal-wrap">
+					<div class="hero-bal-label">
+						<span>Total rekening aktif</span>
+					</div>
+					if sign, mainPart, tailPart := model.FormatRupiahParts(totalBalance); true {
+						<div class="hero-bal tabular">
+							if sign != "" {
+								<span class="bal-sign">{ sign }</span>
+							}
+							<span class="bal-rp">Rp</span>
+							<span class="bal-main">{ mainPart }</span>
+							if tailPart != "" {
+								<span class="bal-tail">{ tailPart }</span>
+							}
+						</div>
+					}
+				</div>
+				<div class="wallet-hero-actions">
+					<button
+						type="button"
+						class="btn btn-glass"
+						hx-get="/sheets/tx/new?type=transfer"
+						hx-target="#sheet-content"
+						hx-swap="innerHTML"
+						data-open-sheet="true"
+					>
+						@components.LucideIcon("arrow-left-right")
+						<span>Transfer antar rekening</span>
+					</button>
+				</div>
+			</section>
+
+			if groups, archived := groupAccounts(accounts); true {
+				if len(groups) == 0 {
+					<div class="card empty-state">
+						@components.Icon3D("purse", "ico-lg")
+						<p class="empty-title">Belum ada rekening aktif</p>
+						<p class="empty-sub">Tambahkan rekening bank, e-wallet, atau tunai untuk melacak saldomu.</p>
+					</div>
+				} else {
+					for _, g := range groups {
+						<section class="acc-group card">
+							<header class="acc-group-hd">
+								<div class="acc-group-title">
+									@components.Icon3D(model.AccountTypeIcon(g.Type), "ico-xs")
+									<h2>{ g.Title }</h2>
+								</div>
+								<span class="acc-group-sub tabular">{ model.FormatRupiah(g.Subtotal) }</span>
+							</header>
+							<div class="acc-list">
+								for _, acc := range g.Items {
+									<button
+										type="button"
+										class="acc-row"
+										hx-get={ fmt.Sprintf("/sheets/accounts/%d", acc.ID) }
+										hx-target="#sheet-content"
+										hx-swap="innerHTML"
+										data-open-sheet="true"
+									>
+										<span class="acc-row-ico">
+											@components.Icon3D(model.AccountTypeIcon(acc.Type), "ico-md")
+										</span>
+										<span class="acc-row-body">
+											<span class="acc-row-name">{ acc.Name }</span>
+											<span class="acc-row-meta">{ fmt.Sprintf("%d transaksi", acc.TxCount) }</span>
+										</span>
+										<span class="acc-row-bal tabular">{ model.FormatRupiah(acc.Balance) }</span>
+										<span class="acc-row-chev">@components.LucideIcon("chevron-right")</span>
+									</button>
+								}
+							</div>
+						</section>
+					}
+				}
+
+				if len(archived) > 0 {
+					<section class="acc-group card is-archived-sec">
+						<header class="acc-group-hd">
+							<h2 class="acc-group-title-muted">Rekening diarsipkan</h2>
+							<span class="badge">{ fmt.Sprintf("%d", len(archived)) }</span>
+						</header>
+						<div class="acc-list">
+							for _, acc := range archived {
+								<button
+									type="button"
+									class="acc-row is-archived"
+									hx-get={ fmt.Sprintf("/sheets/accounts/%d", acc.ID) }
+									hx-target="#sheet-content"
+									hx-swap="innerHTML"
+									data-open-sheet="true"
+								>
+									<span class="acc-row-ico">
+										@components.Icon3D(model.AccountTypeIcon(acc.Type), "ico-md")
+									</span>
+									<span class="acc-row-body">
+										<span class="acc-row-name">{ acc.Name }</span>
+										<span class="acc-row-meta">{ model.AccountTypeLabel(acc.Type) } · Diarsipkan</span>
+									</span>
+									<span class="acc-row-bal tabular">{ model.FormatRupiah(acc.Balance) }</span>
+									<span class="acc-row-chev">@components.LucideIcon("chevron-right")</span>
+								</button>
+							}
+						</div>
+					</section>
+				}
+			}
+
+			<button
+				type="button"
+				class="btn btn-primary btn-block"
+				hx-get="/sheets/accounts/new"
+				hx-target="#sheet-content"
+				hx-swap="innerHTML"
+				data-open-sheet="true"
+			>
+				@components.LucideIcon("plus")
+				<span>Tambah rekening</span>
+			</button>
+		</div>
+	}
+}

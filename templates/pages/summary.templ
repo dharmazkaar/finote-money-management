@@ -1,0 +1,177 @@
+package pages
+
+import (
+	"fmt"
+
+	"personal-finance/internal/model"
+	"personal-finance/internal/report"
+	"personal-finance/templates/components"
+	"personal-finance/templates/layouts"
+)
+
+func signedRupiah(v int64) string {
+	if v > 0 {
+		return "+" + model.FormatRupiah(v)
+	}
+	return model.FormatRupiah(v)
+}
+
+templ SummaryPage(s *report.FinancialSummary, csrfToken string) {
+	@layouts.Base("Ringkasan", "summary", csrfToken) {
+		<div class="page page-summary">
+			<!-- Soft Pink Aurora Hero -->
+			<section class="hero-card aurora aurora-hero">
+				<header class="hero-top">
+					<div>
+						<h1 class="hero-title">Ringkasan</h1>
+						if s.SelectedYear != "" && s.SelectedYear != "all" {
+							<p class="hero-date">Rekap arus kas tahun { s.SelectedYear }</p>
+						} else {
+							<p class="hero-date">Rekap arus kas keseluruhan</p>
+						}
+					</div>
+					<a href="/more" class="hero-more-link">Lainnya</a>
+				</header>
+
+				if len(s.AvailableYears) > 0 {
+					<div style="display:flex;justify-content:center;gap:6px;margin-bottom:14px;flex-wrap:wrap">
+						<a href="/summary" style="padding:5px 12px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.22);color:#fff" class={ templ.KV("active-year", s.SelectedYear == "" || s.SelectedYear == "all") }>Semua</a>
+						for _, yr := range s.AvailableYears {
+							<a href={ templ.SafeURL("/summary?year=" + yr) } style="padding:5px 12px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.22);color:#fff" class={ templ.KV("active-year", s.SelectedYear == yr) }>{ yr }</a>
+						}
+					</div>
+				}
+
+				<div class="hero-bal-wrap">
+					<div class="hero-bal-label">
+						<span>Saldo Akhir</span>
+					</div>
+					if sign, mainPart, tailPart := model.FormatRupiahParts(s.NetBalance); true {
+						<div class="hero-bal tabular">
+							if sign != "" {
+								<span class="bal-sign">{ sign }</span>
+							}
+							<span class="bal-rp">Rp</span>
+							<span class="bal-main">{ mainPart }</span>
+							if tailPart != "" {
+								<span class="bal-tail">{ tailPart }</span>
+							}
+						</div>
+					}
+					<div class={ "net-pill", templ.KV("is-pos", s.NetBalance >= 0), templ.KV("is-neg", s.NetBalance < 0) }>
+						{ fmt.Sprintf("Masuk %s · Keluar %s", model.FormatShortRupiah(s.TotalIncome), model.FormatShortRupiah(s.TotalExpense)) }
+					</div>
+					<p class="hero-sub-note">
+						Saldo rekening aktif saat ini: <strong class="tabular">{ model.FormatRupiah(s.ActiveAccountsBalance) }</strong>
+					</p>
+				</div>
+			</section>
+
+			<!-- Duo Total Masuk vs Total Keluar -->
+			<section class="duo card">
+				<div class="duo-item">
+					<span class="duo-label">Total Uang Masuk</span>
+					<strong class="duo-val in is-in tabular">{ model.FormatRupiah(s.TotalIncome) }</strong>
+				</div>
+				<div class="duo-divider" aria-hidden="true"></div>
+				<div class="duo-item">
+					<span class="duo-label">Total Uang Keluar</span>
+					<strong class="duo-val out is-out tabular">{ model.FormatRupiah(s.TotalExpense) }</strong>
+				</div>
+			</section>
+
+			<!-- Indikator Utama -->
+			<section class="card kpi-card">
+				<header class="card-hd">
+					<h2 class="card-title">Indikator Utama</h2>
+				</header>
+				<div class="kpi-grid">
+					<div class="kpi-item">
+						<span class="kpi-label">Rata-rata Pemasukan / Bulan</span>
+						<strong class="kpi-val in tabular">{ model.FormatRupiah(s.AvgIncomePerMonth) }</strong>
+					</div>
+					<div class="kpi-item">
+						<span class="kpi-label">Rata-rata Pengeluaran / Bulan</span>
+						<strong class="kpi-val out tabular">{ model.FormatRupiah(s.AvgExpensePerMonth) }</strong>
+					</div>
+					<div class="kpi-item">
+						<span class="kpi-label">Rata-rata Pengeluaran / Transaksi</span>
+						<strong class="kpi-val tabular">{ model.FormatRupiah(s.AvgExpensePerTx) }</strong>
+					</div>
+					<div class="kpi-item">
+						<span class="kpi-label">Total Transaksi Keluar</span>
+						<strong class="kpi-val tabular">{ fmt.Sprintf("%d tx", s.TotalExpenseTxCount) }</strong>
+						<span class="kpi-sub">{ fmt.Sprintf("Rata-rata %.1f tx / bulan", s.AvgExpenseTxPerMonth) }</span>
+					</div>
+				</div>
+			</section>
+
+			<!-- Rekap Bulanan -->
+			<section class="card recap-card">
+				<header class="card-hd">
+					<h2 class="card-title">Rekap Bulanan</h2>
+					<a href="/reports/export.csv" class="chip-btn" download>
+						@components.LucideIcon("download")
+						<span>Export CSV</span>
+					</a>
+				</header>
+				if len(s.Months) == 0 {
+					<div class="empty-inline">
+						<p>Belum ada data transaksi bulanan.</p>
+					</div>
+				} else {
+					<div class="tbl-wrap">
+						<table class="tbl">
+							<thead>
+								<tr>
+									<th>Bulan</th>
+									<th class="num">Uang Masuk (Debit)</th>
+									<th class="num">Uang Keluar (Kredit)</th>
+									<th class="num">Arus Kas Bersih</th>
+									<th class="num">Jml Tx Keluar</th>
+									<th class="num">Rata-rata / Tx</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, m := range s.Months {
+									<tr>
+										<td class="tbl-month">{ m.MonthLabel }</td>
+										<td class="num in tabular">{ model.FormatRupiah(m.Income) }</td>
+										<td class="num out tabular">{ model.FormatRupiah(m.Expense) }</td>
+										<td class={ "num tabular", templ.KV("in", m.NetCashflow > 0), templ.KV("out", m.NetCashflow < 0) }>
+											{ signedRupiah(m.NetCashflow) }
+										</td>
+										<td class="num tabular">{ fmt.Sprintf("%d", m.ExpenseTxCount) }</td>
+										<td class="num tabular">{ model.FormatRupiah(m.AvgPerTx) }</td>
+									</tr>
+								}
+							</tbody>
+							<tfoot>
+								<tr class="tbl-total">
+									<td>TOTAL</td>
+									<td class="num in tabular">{ model.FormatRupiah(s.TotalIncome) }</td>
+									<td class="num out tabular">{ model.FormatRupiah(s.TotalExpense) }</td>
+									<td class={ "num tabular", templ.KV("in", s.NetBalance > 0), templ.KV("out", s.NetBalance < 0) }>
+										{ signedRupiah(s.NetBalance) }
+									</td>
+									<td class="num tabular">{ fmt.Sprintf("%d", s.TotalExpenseTxCount) }</td>
+									<td class="num tabular">{ model.FormatRupiah(s.AvgExpensePerTx) }</td>
+								</tr>
+								<tr class="tbl-avg">
+									<td>RATA-RATA PER BULAN</td>
+									<td class="num in tabular">{ model.FormatRupiah(s.AvgIncomePerMonth) }</td>
+									<td class="num out tabular">{ model.FormatRupiah(s.AvgExpensePerMonth) }</td>
+									<td class={ "num tabular", templ.KV("in", s.AvgNetPerMonth > 0), templ.KV("out", s.AvgNetPerMonth < 0) }>
+										{ signedRupiah(s.AvgNetPerMonth) }
+									</td>
+									<td class="num tabular">{ fmt.Sprintf("%.1f", s.AvgExpenseTxPerMonth) }</td>
+									<td class="num tabular">{ model.FormatRupiah(s.AvgMonthlyAvgPerTx) }</td>
+								</tr>
+							</tfoot>
+						</table>
+					</div>
+				}
+			</section>
+		</div>
+	}
+}

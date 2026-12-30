@@ -1,0 +1,158 @@
+package pages
+
+import (
+	"fmt"
+
+	"personal-finance/internal/model"
+	"personal-finance/internal/report"
+	"personal-finance/templates/components"
+	"personal-finance/templates/layouts"
+)
+
+func diffComparisonText(rep *report.MonthlyReport) string {
+	if !rep.HasPrev {
+		return "Belum ada data bulan lalu"
+	}
+	if rep.DiffPercent == 0 {
+		return "Sama seperti bulan lalu"
+	}
+	if rep.IsUp {
+		return fmt.Sprintf("Naik %d%% dari bulan lalu", rep.DiffPercent)
+	}
+	return fmt.Sprintf("Turun %d%% dari bulan lalu", rep.DiffPercent)
+}
+
+templ MorePage(rep *report.MonthlyReport, expCats, incCats []model.Category, csrfToken string) {
+	@layouts.Base("Lainnya", "more", csrfToken) {
+		<div class="page page-more">
+			<header class="page-hd">
+				<h1 class="page-title">Laporan &amp; Lainnya</h1>
+			</header>
+
+			<!-- Monthly Expense Report -->
+			<section class="card report-card">
+				<header class="card-hd">
+					<h2 class="card-title">Pengeluaran bulan ini</h2>
+				</header>
+				<div class="report-hero">
+					<div class="report-total tabular">{ model.FormatRupiah(rep.CurrentExpense) }</div>
+					<div class={ "diff-pill", templ.KV("is-up", rep.HasPrev && rep.IsUp && rep.DiffPercent > 0), templ.KV("is-down", rep.HasPrev && !rep.IsUp && rep.DiffPercent > 0) }>
+						{ diffComparisonText(rep) }
+					</div>
+					<p class="report-sub">
+						Pemasukan bulan ini: <strong class="tabular">{ model.FormatRupiah(rep.CurrentIncome) }</strong>
+					</p>
+				</div>
+
+				if len(rep.ByCategory) == 0 {
+					<div class="empty-inline">
+						<p>Belum ada pengeluaran di bulan ini.</p>
+					</div>
+				} else {
+					<div class="breakdown-list">
+						for _, item := range rep.ByCategory {
+							<div class="breakdown-row">
+								<div class="breakdown-top">
+									<div class="breakdown-cat">
+										@components.Icon3D(item.Category.IconKey, "ico-sm")
+										<span class="breakdown-name">{ item.Category.Name }</span>
+									</div>
+									<div class="breakdown-vals">
+										<span class="breakdown-amt tabular">{ model.FormatRupiah(item.Amount) }</span>
+										<span class="breakdown-pct">{ fmt.Sprintf("%.0f%%", item.Percent) }</span>
+									</div>
+								</div>
+								<div class="progress-track">
+									<div class="progress-fill" { templ.Attributes{"style": fmt.Sprintf("width: %.1f%%;", item.Percent)}... }></div>
+								</div>
+							</div>
+						}
+					</div>
+				}
+			</section>
+
+			<!-- Expense Categories -->
+			<section class="card cat-sec">
+				<header class="card-hd">
+					<h2 class="card-title">Kategori pengeluaran</h2>
+					<button
+						type="button"
+						class="chip-btn"
+						hx-get="/sheets/categories/new?type=expense"
+						hx-target="#sheet-content"
+						hx-swap="innerHTML"
+						data-open-sheet="true"
+					>
+						@components.LucideIcon("plus")
+						<span>Tambah</span>
+					</button>
+				</header>
+				<div class="cat-grid">
+					for _, cat := range expCats {
+						<button
+							type="button"
+							class={ "cat-tile", templ.KV("is-archived", cat.IsArchived) }
+							hx-get={ fmt.Sprintf("/sheets/categories/%d", cat.ID) }
+							hx-target="#sheet-content"
+							hx-swap="innerHTML"
+							data-open-sheet="true"
+						>
+							@components.Icon3D(cat.IconKey, "ico-md")
+							<span class="cat-tile-name">{ cat.Name }</span>
+						</button>
+					}
+				</div>
+			</section>
+
+			<!-- Income Categories -->
+			<section class="card cat-sec">
+				<header class="card-hd">
+					<h2 class="card-title">Kategori pemasukan</h2>
+					<button
+						type="button"
+						class="chip-btn"
+						hx-get="/sheets/categories/new?type=income"
+						hx-target="#sheet-content"
+						hx-swap="innerHTML"
+						data-open-sheet="true"
+					>
+						@components.LucideIcon("plus")
+						<span>Tambah</span>
+					</button>
+				</header>
+				<div class="cat-grid">
+					for _, cat := range incCats {
+						<button
+							type="button"
+							class={ "cat-tile", templ.KV("is-archived", cat.IsArchived) }
+							hx-get={ fmt.Sprintf("/sheets/categories/%d", cat.ID) }
+							hx-target="#sheet-content"
+							hx-swap="innerHTML"
+							data-open-sheet="true"
+						>
+							@components.Icon3D(cat.IconKey, "ico-md")
+							<span class="cat-tile-name">{ cat.Name }</span>
+						</button>
+					}
+				</div>
+			</section>
+
+			<!-- Export & Logout -->
+			<section class="card menu-card">
+				<a href="/reports/export.csv" class="menu-row" download>
+					<span class="menu-ico">@components.LucideIcon("download")</span>
+					<span class="menu-label">Ekspor transaksi ke CSV</span>
+					<span class="menu-chev">@components.LucideIcon("chevron-right")</span>
+				</a>
+				<form method="POST" action="/logout" class="logout-form">
+					<input type="hidden" name="csrf_token" value={ csrfToken }/>
+					<button type="submit" class="menu-row is-danger">
+						<span class="menu-ico">@components.LucideIcon("log-out")</span>
+						<span class="menu-label">Keluar dari akun</span>
+						<span class="menu-chev">@components.LucideIcon("chevron-right")</span>
+					</button>
+				</form>
+			</section>
+		</div>
+	}
+}

@@ -1,0 +1,642 @@
+package components
+
+import (
+	"fmt"
+	"strconv"
+	"time"
+
+	"personal-finance/internal/model"
+)
+
+func resolveTxType(tx *model.Transaction, presetType string) string {
+	if tx != nil && tx.Type != "" {
+		return tx.Type
+	}
+	switch presetType {
+	case model.TxTypeIncome, model.TxTypeExpense, model.TxTypeTransfer:
+		return presetType
+	default:
+		return model.TxTypeExpense
+	}
+}
+
+func resolveTxDate(tx *model.Transaction) string {
+	if tx != nil && tx.TransactionDate != "" {
+		return tx.TransactionDate
+	}
+	return time.Now().Format("2006-01-02")
+}
+
+func resolveTxAmount(tx *model.Transaction) string {
+	if tx != nil && tx.Amount > 0 {
+		return strconv.FormatInt(tx.Amount, 10)
+	}
+	return ""
+}
+
+func resolveTxDesc(tx *model.Transaction) string {
+	if tx != nil {
+		return tx.Description
+	}
+	return ""
+}
+
+func resolveSelectedCatID(tx *model.Transaction, cats []model.Category) int64 {
+	if tx != nil && tx.CategoryID != nil {
+		return *tx.CategoryID
+	}
+	if len(cats) > 0 {
+		return cats[0].ID
+	}
+	return 0
+}
+
+func resolveSelectedAccID(tx *model.Transaction, accounts []model.Account) int64 {
+	if tx != nil && tx.AccountID > 0 {
+		return tx.AccountID
+	}
+	if len(accounts) > 0 {
+		return accounts[0].ID
+	}
+	return 0
+}
+
+func resolveSelectedDestAccID(tx *model.Transaction, accounts []model.Account, srcID int64) int64 {
+	if tx != nil && tx.DestinationAccountID != nil {
+		return *tx.DestinationAccountID
+	}
+	for _, a := range accounts {
+		if a.ID != srcID {
+			return a.ID
+		}
+	}
+	return 0
+}
+
+func txFormAction(tx *model.Transaction) string {
+	if tx != nil && tx.ID > 0 {
+		return fmt.Sprintf("/transactions/%d", tx.ID)
+	}
+	return "/transactions"
+}
+
+func txFormHeading(tx *model.Transaction) string {
+	if tx != nil && tx.ID > 0 {
+		return "Edit transaksi"
+	}
+	return "Catat transaksi"
+}
+
+templ TxFormSheet(tx *model.Transaction, presetType string, accounts []model.Account, expCats, incCats []model.Category, errMsg string) {
+	if activeType := resolveTxType(tx, presetType); true {
+		if selSrcID := resolveSelectedAccID(tx, accounts); true {
+			if selDestID := resolveSelectedDestAccID(tx, accounts, selSrcID); true {
+				<div class="sheet-inner">
+					<header class="sheet-hd">
+						<h2 class="sheet-title">{ txFormHeading(tx) }</h2>
+						<button type="button" class="icon-btn sheet-close" data-close-sheet="true" aria-label="Tutup">
+							@LucideIcon("x")
+						</button>
+					</header>
+
+					if errMsg != "" {
+						<div class="form-error" role="alert">{ errMsg }</div>
+					}
+
+					<form
+						class="sheet-form"
+						hx-post={ txFormAction(tx) }
+						hx-target="#sheet-content"
+						hx-swap="innerHTML"
+					>
+						<input type="hidden" id="tx-type-input" name="type" value={ activeType }/>
+
+						<!-- Segmented Type Switcher -->
+						<div class="seg seg-3" role="tablist" aria-label="Jenis transaksi">
+							<button
+								type="button"
+								class={ "seg-btn", templ.KV("is-active", activeType == model.TxTypeExpense) }
+								data-tx-type={ model.TxTypeExpense }
+							>Pengeluaran</button>
+							<button
+								type="button"
+								class={ "seg-btn", templ.KV("is-active", activeType == model.TxTypeIncome) }
+								data-tx-type={ model.TxTypeIncome }
+							>Pemasukan</button>
+							<button
+								type="button"
+								class={ "seg-btn", templ.KV("is-active", activeType == model.TxTypeTransfer) }
+								data-tx-type={ model.TxTypeTransfer }
+							>Transfer</button>
+						</div>
+
+						<!-- Big Amount Display + Live Calc Expression -->
+						<div class="amount-card">
+							<div id="calc-expr" class="calc-expr tabular" aria-live="polite"></div>
+							<div class="amount-box">
+								<label for="tx-amount" class="sr-only">Nominal rupiah</label>
+								<span class="amount-rp">Rp</span>
+								<input
+									id="tx-amount"
+									name="amount"
+									type="text"
+									inputmode="none"
+									class="amount-input tabular"
+									placeholder="0"
+									value={ resolveTxAmount(tx) }
+									required
+									autocomplete="off"
+								/>
+							</div>
+							<!-- Quick Chips -->
+							<div class="quick-chips" aria-label="Tambah cepat nominal">
+								<button type="button" class="qchip" data-add-amount="10000">+10rb</button>
+								<button type="button" class="qchip" data-add-amount="20000">+20rb</button>
+								<button type="button" class="qchip" data-add-amount="50000">+50rb</button>
+								<button type="button" class="qchip" data-add-amount="100000">+100rb</button>
+							</div>
+						</div>
+
+						<!-- Responsive Custom Numeric & Calculator Keypad -->
+						<div class="keypad" data-keypad="true" role="group" aria-label="Keypad nominal">
+							<button type="button" class="kp-key" data-kp="1">1</button>
+							<button type="button" class="kp-key" data-kp="2">2</button>
+							<button type="button" class="kp-key" data-kp="3">3</button>
+							<button type="button" class="kp-key kp-op" data-kp="C" aria-label="Hapus semua">C</button>
+
+							<button type="button" class="kp-key" data-kp="4">4</button>
+							<button type="button" class="kp-key" data-kp="5">5</button>
+							<button type="button" class="kp-key" data-kp="6">6</button>
+							<button type="button" class="kp-key kp-op" data-kp="+" aria-label="Tambah">+</button>
+
+							<button type="button" class="kp-key" data-kp="7">7</button>
+							<button type="button" class="kp-key" data-kp="8">8</button>
+							<button type="button" class="kp-key" data-kp="9">9</button>
+							<button type="button" class="kp-key kp-op" data-kp="-" aria-label="Kurang">−</button>
+
+							<button type="button" class="kp-key kp-sub" data-kp="000">000</button>
+							<button type="button" class="kp-key" data-kp="0">0</button>
+							<button type="button" class="kp-key kp-del" data-kp="DEL" aria-label="Hapus satu digit">⌫</button>
+							<button type="button" class="kp-key kp-eq" data-kp="=" aria-label="Hitung">=</button>
+						</div>
+
+						<!-- Expense Categories -->
+						<div id="cat-sec-expense" class="field" hidden?={ activeType != model.TxTypeExpense }>
+							<span class="field-label">Kategori pengeluaran</span>
+							if selExpCat := resolveSelectedCatID(tx, expCats); true {
+								<div class="cat-picker-grid">
+									for _, c := range expCats {
+										<label class="cat-pick">
+											<input
+												type="radio"
+												name="category_id"
+												value={ strconv.FormatInt(c.ID, 10) }
+												checked?={ activeType == model.TxTypeExpense && c.ID == selExpCat }
+												disabled?={ activeType != model.TxTypeExpense }
+											/>
+											<span class="cat-pick-box">
+												@Icon3D(c.IconKey, "ico-sm")
+												<span class="cat-pick-name">{ c.Name }</span>
+											</span>
+										</label>
+									}
+								</div>
+							}
+						</div>
+
+						<!-- Income Categories -->
+						<div id="cat-sec-income" class="field" hidden?={ activeType != model.TxTypeIncome }>
+							<span class="field-label">Kategori pemasukan</span>
+							if selIncCat := resolveSelectedCatID(tx, incCats); true {
+								<div class="cat-picker-grid">
+									for _, c := range incCats {
+										<label class="cat-pick">
+											<input
+												type="radio"
+												name="category_id"
+												value={ strconv.FormatInt(c.ID, 10) }
+												checked?={ activeType == model.TxTypeIncome && c.ID == selIncCat }
+												disabled?={ activeType != model.TxTypeIncome }
+											/>
+											<span class="cat-pick-box">
+												@Icon3D(c.IconKey, "ico-sm")
+												<span class="cat-pick-name">{ c.Name }</span>
+											</span>
+										</label>
+									}
+								</div>
+							}
+						</div>
+
+						<!-- Source Account Picker -->
+						<div class="field">
+							<span id="acc-src-label" class="field-label">
+								if activeType == model.TxTypeTransfer {
+									Dari rekening
+								} else {
+									Rekening
+								}
+							</span>
+							<div class="acc-picker-list">
+								for _, a := range accounts {
+									<label class="acc-pick">
+										<input
+											type="radio"
+											name="account_id"
+											value={ strconv.FormatInt(a.ID, 10) }
+											checked?={ a.ID == selSrcID }
+											required
+										/>
+										<span class="acc-pick-row">
+											@Icon3D(model.AccountTypeIcon(a.Type), "ico-sm")
+											<span class="acc-pick-name">{ a.Name }</span>
+											<span class="acc-pick-bal tabular">{ model.FormatRupiah(a.Balance) }</span>
+										</span>
+									</label>
+								}
+							</div>
+						</div>
+
+						<!-- Destination Account Picker (Transfer Only) -->
+						<div id="dest-account-sec" class="field" hidden?={ activeType != model.TxTypeTransfer }>
+							<span class="field-label">Ke rekening</span>
+							<div class="acc-picker-list">
+								for _, a := range accounts {
+									<label class="acc-pick">
+										<input
+											type="radio"
+											name="destination_account_id"
+											value={ strconv.FormatInt(a.ID, 10) }
+											checked?={ a.ID == selDestID }
+											disabled?={ activeType != model.TxTypeTransfer }
+										/>
+										<span class="acc-pick-row">
+											@Icon3D(model.AccountTypeIcon(a.Type), "ico-sm")
+											<span class="acc-pick-name">{ a.Name }</span>
+											<span class="acc-pick-bal tabular">{ model.FormatRupiah(a.Balance) }</span>
+										</span>
+									</label>
+								}
+							</div>
+						</div>
+
+						<!-- Collapsible Note -->
+						<details class="note-details" open?={ resolveTxDesc(tx) != "" }>
+							<summary class="note-summary">Tambah catatan (opsional)</summary>
+							<div class="field">
+								<input
+									type="text"
+									name="description"
+									class="input"
+									placeholder="Contoh: Kopi pagi, bayar listrik..."
+									value={ resolveTxDesc(tx) }
+									maxlength="160"
+								/>
+							</div>
+						</details>
+
+						<!-- Date -->
+						<div class="field">
+							<label for="tx-date" class="field-label">Tanggal</label>
+							<input
+								id="tx-date"
+								type="date"
+								name="transaction_date"
+								class="input"
+								value={ resolveTxDate(tx) }
+								required
+							/>
+						</div>
+
+						<button type="submit" class="btn btn-primary btn-block">Simpan</button>
+					</form>
+				</div>
+			}
+		}
+	}
+}
+
+templ TxDetailSheet(tx model.Transaction) {
+	<div class="sheet-inner">
+		<header class="sheet-hd">
+			<h2 class="sheet-title">Detail transaksi</h2>
+			<button type="button" class="icon-btn sheet-close" data-close-sheet="true" aria-label="Tutup">
+				@LucideIcon("x")
+			</button>
+		</header>
+
+		<div class="detail-hero">
+			<div class="detail-ico">
+				@Icon3D(txDisplayIcon(tx), "ico-lg")
+			</div>
+			<div class="detail-title">{ txDisplayTitle(tx) }</div>
+			<div class={ "detail-amount tabular", txAmountClass(tx.Type) }>
+				{ txAmountFormatted(tx) }
+			</div>
+		</div>
+
+		<dl class="detail-list">
+			<div class="detail-row">
+				<dt>Jenis</dt>
+				<dd>{ model.TxTypeLabel(tx.Type) }</dd>
+			</div>
+			<div class="detail-row">
+				<dt>Tanggal</dt>
+				<dd>{ tx.TransactionDate }</dd>
+			</div>
+			if tx.Type == model.TxTypeTransfer {
+				<div class="detail-row">
+					<dt>Dari rekening</dt>
+					<dd>{ tx.AccountName }</dd>
+				</div>
+				<div class="detail-row">
+					<dt>Ke rekening</dt>
+					<dd>{ tx.DestinationAccountName }</dd>
+				</div>
+			} else {
+				<div class="detail-row">
+					<dt>Kategori</dt>
+					<dd>{ tx.CategoryName }</dd>
+				</div>
+				<div class="detail-row">
+					<dt>Rekening</dt>
+					<dd>{ tx.AccountName }</dd>
+				</div>
+			}
+			if tx.Description != "" {
+				<div class="detail-row">
+					<dt>Catatan</dt>
+					<dd>{ tx.Description }</dd>
+				</div>
+			}
+		</dl>
+
+		<div class="sheet-actions">
+			<button
+				type="button"
+				class="btn btn-danger-outline"
+				hx-delete={ fmt.Sprintf("/transactions/%d", tx.ID) }
+				hx-confirm="Hapus transaksi ini? Saldo rekening akan otomatis disesuaikan."
+			>
+				@LucideIcon("trash")
+				<span>Hapus</span>
+			</button>
+			<button
+				type="button"
+				class="btn btn-primary"
+				hx-get={ fmt.Sprintf("/sheets/tx/%d/edit", tx.ID) }
+				hx-target="#sheet-content"
+				hx-swap="innerHTML"
+			>
+				@LucideIcon("edit")
+				<span>Edit</span>
+			</button>
+		</div>
+	</div>
+}
+
+func accountFormAction(acc *model.Account) string {
+	if acc != nil && acc.ID > 0 {
+		return fmt.Sprintf("/accounts/%d", acc.ID)
+	}
+	return "/accounts"
+}
+
+func accountFormHeading(acc *model.Account) string {
+	if acc != nil && acc.ID > 0 {
+		return "Edit rekening"
+	}
+	return "Tambah rekening"
+}
+
+func resolveAccName(acc *model.Account) string {
+	if acc != nil {
+		return acc.Name
+	}
+	return ""
+}
+
+func resolveAccType(acc *model.Account) string {
+	if acc != nil && acc.Type != "" {
+		return acc.Type
+	}
+	return model.AccountTypeBank
+}
+
+func resolveAccOpening(acc *model.Account) string {
+	if acc != nil {
+		return strconv.FormatInt(acc.OpeningBalance, 10)
+	}
+	return "0"
+}
+
+templ AccountFormSheet(acc *model.Account, errMsg string) {
+	if curType := resolveAccType(acc); true {
+		<div class="sheet-inner">
+			<header class="sheet-hd">
+				<h2 class="sheet-title">{ accountFormHeading(acc) }</h2>
+				<button type="button" class="icon-btn sheet-close" data-close-sheet="true" aria-label="Tutup">
+					@LucideIcon("x")
+				</button>
+			</header>
+
+			if errMsg != "" {
+				<div class="form-error" role="alert">{ errMsg }</div>
+			}
+
+			<form
+				class="sheet-form"
+				hx-post={ accountFormAction(acc) }
+				hx-target="#sheet-content"
+				hx-swap="innerHTML"
+			>
+				<div class="field">
+					<label for="acc-name" class="field-label">Nama rekening</label>
+					<input
+						id="acc-name"
+						type="text"
+						name="name"
+						class="input"
+						placeholder="Contoh: BCA, GoPay, Dompet Tunai"
+						value={ resolveAccName(acc) }
+						required
+						maxlength="60"
+					/>
+				</div>
+
+				<div class="field">
+					<span class="field-label">Jenis rekening</span>
+					<div class="type-picker-3">
+						<label class="type-opt">
+							<input type="radio" name="type" value={ model.AccountTypeBank } checked?={ curType == model.AccountTypeBank }/>
+							<span class="type-opt-box">
+								@Icon3D("bank", "ico-sm")
+								<span>Bank</span>
+							</span>
+						</label>
+						<label class="type-opt">
+							<input type="radio" name="type" value={ model.AccountTypeEwallet } checked?={ curType == model.AccountTypeEwallet }/>
+							<span class="type-opt-box">
+								@Icon3D("phone", "ico-sm")
+								<span>E-wallet</span>
+							</span>
+						</label>
+						<label class="type-opt">
+							<input type="radio" name="type" value={ model.AccountTypeCash } checked?={ curType == model.AccountTypeCash }/>
+							<span class="type-opt-box">
+								@Icon3D("purse", "ico-sm")
+								<span>Tunai</span>
+							</span>
+						</label>
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="acc-opening" class="field-label">Saldo awal (Rp)</label>
+					<input
+						id="acc-opening"
+						type="text"
+						inputmode="numeric"
+						name="opening_balance"
+						class="input tabular"
+						placeholder="0"
+						value={ resolveAccOpening(acc) }
+					/>
+				</div>
+
+				<button type="submit" class="btn btn-primary btn-block">Simpan rekening</button>
+			</form>
+
+			if acc != nil && acc.ID > 0 {
+				<form
+					class="archive-form"
+					hx-post={ fmt.Sprintf("/accounts/%d/archive", acc.ID) }
+				>
+					if acc.IsArchived {
+						<input type="hidden" name="archived" value="0"/>
+						<button type="submit" class="btn btn-ghost btn-block">Aktifkan kembali rekening</button>
+					} else {
+						<input type="hidden" name="archived" value="1"/>
+						<button type="submit" class="btn btn-danger-outline btn-block">Arsipkan rekening</button>
+					}
+				</form>
+			}
+		</div>
+	}
+}
+
+func categoryFormAction(cat *model.Category) string {
+	if cat != nil && cat.ID > 0 {
+		return fmt.Sprintf("/categories/%d", cat.ID)
+	}
+	return "/categories"
+}
+
+func categoryFormHeading(cat *model.Category) string {
+	if cat != nil && cat.ID > 0 {
+		return "Edit kategori"
+	}
+	return "Tambah kategori"
+}
+
+func resolveCatName(cat *model.Category) string {
+	if cat != nil {
+		return cat.Name
+	}
+	return ""
+}
+
+func resolveCatType(cat *model.Category, presetType string) string {
+	if cat != nil && cat.Type != "" {
+		return cat.Type
+	}
+	if presetType == model.CategoryTypeIncome {
+		return model.CategoryTypeIncome
+	}
+	return model.CategoryTypeExpense
+}
+
+func resolveCatIcon(cat *model.Category) string {
+	if cat != nil && cat.IconKey != "" {
+		return cat.IconKey
+	}
+	return "bag"
+}
+
+templ CategoryFormSheet(cat *model.Category, presetType string, errMsg string) {
+	if curType := resolveCatType(cat, presetType); true {
+		if curIcon := resolveCatIcon(cat); true {
+			<div class="sheet-inner">
+				<header class="sheet-hd">
+					<h2 class="sheet-title">{ categoryFormHeading(cat) }</h2>
+					<button type="button" class="icon-btn sheet-close" data-close-sheet="true" aria-label="Tutup">
+						@LucideIcon("x")
+					</button>
+				</header>
+
+				if errMsg != "" {
+					<div class="form-error" role="alert">{ errMsg }</div>
+				}
+
+				<form
+					class="sheet-form"
+					hx-post={ categoryFormAction(cat) }
+					hx-target="#sheet-content"
+					hx-swap="innerHTML"
+				>
+					<input type="hidden" name="type" value={ curType }/>
+
+					<div class="field">
+						<label for="cat-name" class="field-label">Nama kategori</label>
+						<input
+							id="cat-name"
+							type="text"
+							name="name"
+							class="input"
+							placeholder="Contoh: Makan, Transport, Gaji"
+							value={ resolveCatName(cat) }
+							required
+							maxlength="40"
+						/>
+					</div>
+
+					<div class="field">
+						<span class="field-label">Pilih ikon</span>
+						<div class="icon-picker-grid">
+							for _, key := range model.ValidIconKeys {
+								<label class="icon-pick">
+									<input
+										type="radio"
+										name="icon_key"
+										value={ key }
+										checked?={ key == curIcon }
+									/>
+									<span class="icon-pick-box">
+										@Icon3D(key, "ico-md")
+									</span>
+								</label>
+							}
+						</div>
+					</div>
+
+					<button type="submit" class="btn btn-primary btn-block">Simpan kategori</button>
+				</form>
+
+				if cat != nil && cat.ID > 0 {
+					<form
+						class="archive-form"
+						hx-post={ fmt.Sprintf("/categories/%d/archive", cat.ID) }
+					>
+						if cat.IsArchived {
+							<input type="hidden" name="archived" value="0"/>
+							<button type="submit" class="btn btn-ghost btn-block">Aktifkan kembali kategori</button>
+						} else {
+							<input type="hidden" name="archived" value="1"/>
+							<button type="submit" class="btn btn-danger-outline btn-block">Arsipkan kategori</button>
+						}
+					</form>
+				}
+			</div>
+		}
+	}
+}

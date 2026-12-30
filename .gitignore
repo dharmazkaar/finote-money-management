@@ -1,0 +1,25 @@
+# Environment & secrets (NEVER commit .env)
+.env
+.env.local
+.env.*.local
+
+# SQLite database & backups
+data/*.db
+data/*.db-wal
+data/*.db-shm
+backups/
+
+# Compiled binaries
+finote
+finote.exe
+dompetku
+dompetku.exe
+*.exe
+*.out
+*.test
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

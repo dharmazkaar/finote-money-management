@@ -1,0 +1,27 @@
+{
+  "name": "Finote — Keuangan Pribadi",
+  "short_name": "Finote",
+  "description": "Catat pemasukan, pengeluaran, transfer, dan saldo dompet harianmu dengan tenang.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F7F8",
+  "theme_color": "#A8246A",
+  "lang": "id",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

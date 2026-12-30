@@ -1,0 +1,212 @@
+package pages
+
+import (
+	"fmt"
+	"strings"
+
+	"personal-finance/internal/dashboard"
+	"personal-finance/internal/model"
+	"personal-finance/templates/components"
+	"personal-finance/templates/layouts"
+)
+
+func monthNetPillText(net int64) string {
+	if net >= 0 {
+		return "Sisa bulan ini +" + model.FormatRupiah(net)
+	}
+	return "Defisit bulan ini " + model.FormatRupiah(net)
+}
+
+func shortGreeting(name string) string {
+	parts := strings.Fields(strings.TrimSpace(name))
+	if len(parts) > 0 {
+		return "Halo, " + parts[0]
+	}
+	return "Halo"
+}
+
+templ HomePage(s *dashboard.Summary, csrfToken string) {
+	@layouts.Base("Beranda", "home", csrfToken) {
+		<div class="page page-home">
+			<!-- Aurora Hero Card -->
+			<section class="hero-card aurora aurora-hero">
+				<header class="hero-top">
+					<div class="hero-greet">
+						<p class="hero-hello">{ shortGreeting(s.DisplayName) }</p>
+						<p class="hero-date">{ s.FullDate }</p>
+					</div>
+					<a href="/more" class="avatar ava" aria-label="Lainnya dan pengaturan">{ s.Initials }</a>
+				</header>
+
+				<div class="hero-bal-wrap">
+					<div class="hero-bal-label">
+						<span>Total saldo</span>
+						<button
+							type="button"
+							class="icon-btn eye-toggle"
+							data-toggle-balance="true"
+							aria-label="Sembunyikan atau tampilkan saldo"
+							aria-pressed="false"
+						>
+							<span class="eye-open">@components.LucideIcon("eye")</span>
+							<span class="eye-closed" hidden>@components.LucideIcon("eye-off")</span>
+						</button>
+					</div>
+					if sign, mainPart, tailPart := model.FormatRupiahParts(s.TotalBalance); true {
+						<div class="hero-bal tabular" data-balance-value="true">
+							if sign != "" {
+								<span class="bal-sign">{ sign }</span>
+							}
+							<span class="bal-rp">Rp</span>
+							<span class="bal-main">{ mainPart }</span>
+							if tailPart != "" {
+								<span class="bal-tail">{ tailPart }</span>
+							}
+						</div>
+					}
+					<div class={ "net-pill", templ.KV("is-pos", s.MonthNet >= 0), templ.KV("is-neg", s.MonthNet < 0) }>
+						{ monthNetPillText(s.MonthNet) }
+					</div>
+				</div>
+
+				<div class="quick-actions">
+					<button
+						type="button"
+						class="qa-btn qa-in"
+						hx-get="/sheets/tx/new?type=income"
+						hx-target="#sheet-content"
+						hx-swap="innerHTML"
+						data-open-sheet="true"
+					>
+						<span class="qa-ico">@components.LucideIcon("arrow-down-left")</span>
+						<span>Pemasukan</span>
+					</button>
+					<button
+						type="button"
+						class="qa-btn qa-out"
+						hx-get="/sheets/tx/new?type=expense"
+						hx-target="#sheet-content"
+						hx-swap="innerHTML"
+						data-open-sheet="true"
+					>
+						<span class="qa-ico">@components.LucideIcon("arrow-up-right")</span>
+						<span>Pengeluaran</span>
+					</button>
+					<button
+						type="button"
+						class="qa-btn qa-trf"
+						hx-get="/sheets/tx/new?type=transfer"
+						hx-target="#sheet-content"
+						hx-swap="innerHTML"
+						data-open-sheet="true"
+					>
+						<span class="qa-ico">@components.LucideIcon("arrow-left-right")</span>
+						<span>Transfer</span>
+					</button>
+				</div>
+			</section>
+
+			<!-- Duo Monthly Summary -->
+			<section class="duo card">
+				<div class="duo-item">
+					<span class="duo-label">Masuk bulan ini</span>
+					<strong class="duo-val is-in tabular">{ model.FormatRupiah(s.MonthIncome) }</strong>
+				</div>
+				<div class="duo-divider" aria-hidden="true"></div>
+				<div class="duo-item">
+					<span class="duo-label">Keluar bulan ini</span>
+					<strong class="duo-val is-out tabular">{ model.FormatRupiah(s.MonthExpense) }</strong>
+				</div>
+			</section>
+
+			<!-- Cashflow Chart -->
+			<section class="card chart-card">
+				<header class="card-hd">
+					<h2 class="card-title">Arus uang</h2>
+					<div class="seg seg-sm" role="tablist" aria-label="Periode grafik">
+						<button
+							type="button"
+							class={ "seg-btn", templ.KV("is-active", s.Period != "month") }
+							hx-get="/partials/chart?period=week"
+							hx-target="#chart-box"
+							hx-swap="innerHTML"
+							data-seg-btn="true"
+						>7 hari</button>
+						<button
+							type="button"
+							class={ "seg-btn", templ.KV("is-active", s.Period == "month") }
+							hx-get="/partials/chart?period=month"
+							hx-target="#chart-box"
+							hx-swap="innerHTML"
+							data-seg-btn="true"
+						>4 minggu</button>
+					</div>
+				</header>
+				<div id="chart-box">
+					@components.CashflowChart(s.Chart)
+				</div>
+			</section>
+
+			<!-- Accounts Horizontal Strip -->
+			<section class="accounts-strip-sec">
+				<header class="sec-hd">
+					<h2 class="sec-title">Rekening</h2>
+					<div class="sec-actions">
+						<a href="/wallet" class="link-btn">Kelola</a>
+						<button
+							type="button"
+							class="chip-btn"
+							hx-get="/sheets/accounts/new"
+							hx-target="#sheet-content"
+							hx-swap="innerHTML"
+							data-open-sheet="true"
+						>
+							@components.LucideIcon("plus")
+							<span>Rekening</span>
+						</button>
+					</div>
+				</header>
+				if len(s.Accounts) == 0 {
+					<div class="card empty-inline">
+						<p>Belum ada rekening aktif.</p>
+					</div>
+				} else {
+					<div class="acc-scroll">
+						for _, acc := range s.Accounts {
+							<a href={ templ.SafeURL(fmt.Sprintf("/history?account_id=%d", acc.ID)) } class="acc-chip card">
+								<div class="acc-chip-top">
+									@components.Icon3D(model.AccountTypeIcon(acc.Type), "ico-sm")
+									<span class="badge">{ model.AccountTypeLabel(acc.Type) }</span>
+								</div>
+								<div class="acc-chip-name">{ acc.Name }</div>
+								<div class="acc-chip-bal tabular" data-balance-value="true">{ model.FormatRupiah(acc.Balance) }</div>
+							</a>
+						}
+					</div>
+				}
+			</section>
+
+			<!-- Recent Transactions -->
+			<section class="card recent-card">
+				<header class="card-hd">
+					<h2 class="card-title">Transaksi terbaru</h2>
+				</header>
+				if len(s.RecentTxs) == 0 {
+					<div class="empty-inline">
+						<p>Belum ada transaksi tercatat.</p>
+					</div>
+				} else {
+					<div class="tx-list">
+						for _, tx := range s.RecentTxs {
+							@components.TxRow(tx)
+						}
+					</div>
+				}
+				<a href="/history" class="see-all-btn">
+					<span>Lihat semua transaksi</span>
+					@components.LucideIcon("chevron-right")
+				</a>
+			</section>
+		</div>
+	}
+}
